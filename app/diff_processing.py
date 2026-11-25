@@ -5,7 +5,7 @@ import re
 # 제한 단위는 토큰이 아니라 줄 수와 Python 문자열의 문자 수다.
 MAX_DIFF_LINES = 200
 MAX_DIFF_CHARS = 20_000
-MAX_SAFE_FILES = 10
+MAX_SAFE_FILES = 10  # 파일별 안전 모드의 요청 한 번당 파일 수
 
 
 def limit_diff(diff_text: str, max_lines: int, max_chars: int) -> str:
@@ -40,11 +40,11 @@ def prepare_diff(diff_text: str, api_key: str, safe_mode: bool, base_url: str = 
 
 
 def prepare_file_records(file_diffs: dict[str, str], safe_mode: bool) -> list[dict]:
-    """파일별 입력 예산을 나누고 원래 순서를 식별할 ID를 붙인다."""
+    """요청 한 묶음의 입력 예산을 나누고 파일 순서를 식별할 ID를 붙인다."""
     if not file_diffs:
         return []
     if safe_mode and len(file_diffs) > MAX_SAFE_FILES:
-        raise RuntimeError("파일별 안전 모드는 최대 10개 파일입니다. 스테이징할 파일을 나누어 실행하세요.")
+        raise RuntimeError("파일별 안전 모드의 요청 한 묶음은 최대 10개 파일입니다.")
     file_count = len(file_diffs)
     # //는 정수 나눗셈이다. 예를 들어 10개 파일이면 각 파일에 20줄을 배정한다.
     # 위의 빈 입력 반환으로 0으로 나누는 경우를 방지한다.
