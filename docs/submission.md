@@ -12,7 +12,7 @@
 | 커밋 제목 생성, 최대 72자 | generate_commit / generate_file_commits |
 | PR 제목 최대 80자, 필수 세 섹션과 불릿 | format_pr / pr_template.py |
 | 출력 구획 | Commit Message / PR Title / PR Body |
-| 안전 모드 | 200줄/20,000자 제한, 파일별 모드 최대 10개 |
+| 안전 모드 | 200줄/20,000자 제한, 파일별 안전 모드는 요청당 최대 10개씩 자동 분할 |
 | 설치·키 설정·명령·출력·비용 안내 | README.md |
 | 원격 자동 반영 제외 | push·PR 등록 모듈 제외, 로컬 커밋은 선택적 `commit --apply` 제공 |
 
