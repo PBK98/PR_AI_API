@@ -8,7 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from openai import APIConnectionError, APIStatusError, APITimeoutError, OpenAI
 
-from .diff_processing import prepare_diff, prepare_file_records
+from .diff_processing import MAX_SAFE_FILES, prepare_diff, prepare_file_records
 from .pr_template import load_template, render_template, template_instructions
 from .prompts import INSTRUCTIONS, PR_INSTRUCTIONS, FILE_COMMIT_INSTRUCTIONS
 from .response_format import format_commit, format_pr, format_file_commits
@@ -127,12 +127,38 @@ def generate_pr(diff_text: str, model: str, temperature: float | None, max_token
 
 def generate_file_commits(file_diffs: dict[str, str], model: str, temperature: float | None,
                           max_tokens: int, safe_mode: bool) -> dict[str, str]:
-    """파일 목록을 한 번에 요청해 {파일 경로: 커밋 제목}으로 반환한다."""
+    """안전 모드에서는 최대 10개씩 요청하고 파일 순서대로 제목을 합친다."""
     if not file_diffs:
         return {}
-    file_records = prepare_file_records(file_diffs, safe_mode)
-    # ensure_ascii=False는 한글을 \uXXXX 표기 대신 읽을 수 있는 문자로 유지한다.
-    request_content = json.dumps(file_records, ensure_ascii=False)
-    # 파일별 제한은 이미 적용했으므로 JSON 전체를 다시 자르지 않는다.
-    response_text = request_text(request_content, model, temperature, max_tokens, False, FILE_COMMIT_INSTRUCTIONS)
-    return format_file_commits(response_text, file_diffs)
+
+    file_items = list(file_diffs.items())
+    batch_size = MAX_SAFE_FILES if safe_mode else len(file_items)
+    batch_count = (len(file_items) + batch_size - 1) // batch_size
+    commit_messages = {}
+
+    for start in range(0, len(file_items), batch_size):
+        batch_number = start // batch_size + 1
+        batch_files = dict(file_items[start:start + batch_size])
+        if batch_count > 1:
+            print(f"[INFO] 파일별 생성 {batch_number}/{batch_count}: {len(batch_files)}개 파일")
+
+        # ID와 200줄/20,000자 예산은 요청 묶음마다 새로 배정한다.
+        file_records = prepare_file_records(batch_files, safe_mode)
+        request_content = json.dumps(file_records, ensure_ascii=False)
+        try:
+            # 파일별 제한을 적용했으므로 JSON 전체는 다시 자르지 않는다.
+            response_text = request_text(
+                request_content, model, temperature, max_tokens, False, FILE_COMMIT_INSTRUCTIONS
+            )
+            batch_messages = format_file_commits(response_text, batch_files)
+        except RuntimeError as exc:
+            if batch_count == 1:
+                raise
+            raise RuntimeError(
+                f"파일별 생성 {batch_number}/{batch_count}에서 중단했습니다: {exc} "
+                "실제 커밋은 시작하지 않았습니다."
+            ) from None
+        commit_messages.update(batch_messages)
+
+    # 모든 묶음의 생성과 검증이 성공해야 커밋 확인 단계로 넘어간다.
+    return commit_messages
