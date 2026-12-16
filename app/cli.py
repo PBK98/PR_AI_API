@@ -17,7 +17,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     ai_options = parser.add_argument_group("AI 설정")
-    ai_options.add_argument("--model", default="gpt-5-mini", help="사용할 AI 모델")
+    ai_options.add_argument("--model", default="gpt-5.4-mini", help="사용할 AI 모델")
     ai_options.add_argument("--temperature", type=float, default=None, help="생략하면 모델 기본값 사용")
     ai_options.add_argument("--max-tokens", type=int, default=2048, help="출력 및 추론 토큰 한도")
 
